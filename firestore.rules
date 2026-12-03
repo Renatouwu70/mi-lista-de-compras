@@ -1,0 +1,222 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Red de seguridad global: denegar todo por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitivas globales endurecidas
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isParentListOwner(listId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/shoppingLists/$(listId))
+        && get(/databases/$(database)/documents/shoppingLists/$(listId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validación de UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validación de ShoppingList
+    function isValidShoppingList(data, listId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'shoppingDate',
+          'itemCount', 'purchasedCount', 'estimatedTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'shoppingDate', 'notes',
+          'itemCount', 'purchasedCount', 'estimatedTotal', 'budget',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == listId
+        && data.id.size() >= 1 && data.id.size() <= 128
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1 && data.name.size() <= 100
+        && data.shoppingDate is string
+        && data.shoppingDate.size() == 10
+        && data.shoppingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.itemCount is int
+        && data.itemCount >= 0 && data.itemCount <= 500
+        && data.purchasedCount is int
+        && data.purchasedCount >= 0 && data.purchasedCount <= data.itemCount
+        && (data.estimatedTotal is int || data.estimatedTotal is float)
+        && data.estimatedTotal >= 0 && data.estimatedTotal <= 10000000
+        && (!('budget' in data) || ((data.budget is int || data.budget is float) && data.budget >= 0 && data.budget <= 10000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validación de ShoppingItem
+    function isValidShoppingItem(data, listId, itemId) {
+      return data.keys().hasAll([
+          'id', 'listId', 'ownerId', 'name',
+          'quantity', 'unitPrice', 'purchased',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'listId', 'ownerId', 'name',
+          'quantity', 'unitPrice', 'purchased', 'category', 'unit',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == itemId
+        && data.id.size() >= 1 && data.id.size() <= 128
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.listId is string
+        && data.listId == listId
+        && data.listId.size() >= 1 && data.listId.size() <= 128
+        && data.listId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string
+        && data.name.size() >= 1 && data.name.size() <= 100
+        && (data.quantity is int || data.quantity is float)
+        && data.quantity > 0 && data.quantity <= 10000
+        && (data.unitPrice is int || data.unitPrice is float)
+        && data.unitPrice >= 0 && data.unitPrice <= 1000000
+        && data.purchased is bool
+        && (!('category' in data) || (data.category is string && data.category.size() <= 50))
+        && (!('unit' in data) || (data.unit is string && data.unit.size() <= 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Colección de perfiles privados (PII estrictamente aislada)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Colección de listas de compras
+    match /shoppingLists/{listId} {
+      allow get: if isValidId(listId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(listId)
+        && isSignedIn()
+        && isValidShoppingList(incoming(), listId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(listId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid
+        && isValidShoppingList(incoming(), listId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Acción 1: Editar metadatos de la lista (nombre, fecha, notas)
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shoppingDate', 'notes', 'updatedAt'])
+          ||
+          // Acción 2: Actualizar contadores y total tras modificar productos
+          incoming().diff(existing()).affectedKeys().hasOnly(['itemCount', 'purchasedCount', 'estimatedTotal', 'updatedAt'])
+          ||
+          // Acción 3: Establecer o actualizar el presupuesto de compras
+          incoming().diff(existing()).affectedKeys().hasOnly(['budget', 'updatedAt'])
+        );
+      allow delete: if isValidId(listId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      // Subcolección de productos dentro de una lista (Master Gate)
+      match /items/{itemId} {
+        allow get: if isValidId(listId)
+          && isValidId(itemId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isParentListOwner(listId);
+        allow list: if isSignedIn()
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(listId)
+          && isValidId(itemId)
+          && isSignedIn()
+          && isValidShoppingItem(incoming(), listId, itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isParentListOwner(listId);
+        allow update: if isValidId(listId)
+          && isValidId(itemId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isValidShoppingItem(incoming(), listId, itemId)
+          && incoming().id == existing().id
+          && incoming().listId == existing().listId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isParentListOwner(listId)
+          && (
+            // Acción 1: Marcar o desmarcar como comprado
+            incoming().diff(existing()).affectedKeys().hasOnly(['purchased', 'updatedAt'])
+            ||
+            // Acción 2: Editar producto (nombre, cantidad, precio, categoría, presentación, estado)
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'quantity', 'unitPrice', 'category', 'unit', 'purchased', 'updatedAt'])
+          );
+        allow delete: if isValidId(listId)
+          && isValidId(itemId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isParentListOwner(listId);
+      }
+    }
+  }
+}

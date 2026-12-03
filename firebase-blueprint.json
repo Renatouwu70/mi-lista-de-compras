@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado de usuario autenticado en Mi Lista de Compras.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "ID único del usuario de Firebase Auth.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nombre para mostrar del usuario.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico del usuario.",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación del perfil."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de última actualización."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "ShoppingList": {
+      "title": "ShoppingList",
+      "description": "Lista de compras creada por un usuario.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único de la lista.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario de la lista.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre de la lista de compras.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "shoppingDate": {
+          "type": "string",
+          "description": "Fecha programada para la compra en formato YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notas opcionales de la lista.",
+          "maxLength": 300
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Cantidad total de productos en la lista."
+        },
+        "purchasedCount": {
+          "type": "integer",
+          "description": "Cantidad de productos marcados como comprados."
+        },
+        "estimatedTotal": {
+          "type": "number",
+          "description": "Total estimado de la compra."
+        },
+        "budget": {
+          "type": "number",
+          "description": "Presupuesto disponible en Lempiras (L) para la lista."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización en servidor."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "shoppingDate",
+        "itemCount",
+        "purchasedCount",
+        "estimatedTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Producto individual dentro de una lista de compras.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único del producto.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listId": {
+          "type": "string",
+          "description": "ID de la lista padre.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID del usuario propietario.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre del producto.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Cantidad necesaria del producto."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Precio unitario estimado del producto."
+        },
+        "purchased": {
+          "type": "boolean",
+          "description": "Indica si el producto ya fue comprado."
+        },
+        "category": {
+          "type": "string",
+          "description": "Categoría opcional del producto.",
+          "maxLength": 50
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unidad o presentación opcional del producto.",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización en servidor."
+        }
+      },
+      "required": [
+        "id",
+        "listId",
+        "ownerId",
+        "name",
+        "quantity",
+        "unitPrice",
+        "purchased",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Perfil privado de cada usuario."
+    },
+    "/shoppingLists/{listId}": {
+      "schema": {
+        "$ref": "#/entities/ShoppingList"
+      },
+      "description": "Listas de compras pertenecientes a cada usuario."
+    },
+    "/shoppingLists/{listId}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/ShoppingItem"
+      },
+      "description": "Productos pertenecientes a una lista de compras."
+    }
+  }
+}

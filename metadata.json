@@ -1,0 +1,8 @@
+{
+  "name": "Mi Lista de Compras",
+  "description": "Herramienta moderna y sencilla para organizar listas de compras del supermercado, registrar precios, marcar productos comprados y calcular totales en Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

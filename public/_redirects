@@ -1,0 +1,3 @@
+/api/offers/search        /.netlify/functions/offers-search   200
+/api/offers/analyze-list  /.netlify/functions/offers-analyze  200
+/*                        /index.html                         200

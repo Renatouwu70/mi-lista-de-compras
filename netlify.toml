@@ -1,0 +1,25 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/offers/search"
+  to = "/.netlify/functions/offers-search"
+  status = 200
+
+[[redirects]]
+  from = "/api/offers/analyze-list"
+  to = "/.netlify/functions/offers-analyze"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
